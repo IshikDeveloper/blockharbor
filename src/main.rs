@@ -983,7 +983,7 @@ async fn security_headers(request: Request, next: Next) -> Response {
     headers.insert(
         "content-security-policy",
         axum::http::HeaderValue::from_static(
-            "default-src 'self'; img-src 'self' https: data:; style-src 'self' https://cdn.jsdelivr.net; style-src-attr 'unsafe-inline'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; worker-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "default-src 'self'; img-src 'self' https: data:; style-src 'self' https://cdn.jsdelivr.net; style-src-elem 'self' https://cdn.jsdelivr.net 'unsafe-inline'; style-src-attr 'unsafe-inline'; script-src 'self' https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self' data: https://cdn.jsdelivr.net; worker-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
         ),
     );
     response
