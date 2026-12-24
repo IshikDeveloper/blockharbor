@@ -5390,27 +5390,19 @@ async fn create_backup(
 ) -> ApiResult {
     let def = get_definition(&state, &id).await?;
     if is_running(&state, &id).await {
-        let stdin = state
-            .runtime
-            .lock()
-            .await
-            .get(&id)
-            .and_then(|r| r.stdin.clone());
-        if let Some(stdin) = stdin {
-            let mut input = stdin.lock().await;
-            let _ = input.write_all(b"save-all\n").await;
-            let _ = input.flush().await;
-        }
-        sleep(Duration::from_secs(2)).await;
+        return Err(ApiError::conflict(
+            "Stop this server before creating a backup. Live directory archives are not guaranteed to be consistent.",
+        ));
     }
     let source = fs::canonicalize(&def.workdir).map_err(ApiError::internal)?;
     let backup_dir = state.data_dir.join("backups").join(&id);
     fs::create_dir_all(&backup_dir).map_err(ApiError::internal)?;
     let stamp = Local::now().format("%Y%m%d-%H%M%S").to_string();
-    let filename = format!("{}-{stamp}.tar.gz", safe_filename(&def.name));
+    let suffix = &Uuid::new_v4().simple().to_string()[..8];
+    let filename = format!("{}-{stamp}-{suffix}.tar.gz", safe_filename(&def.name));
     let output = backup_dir.join(&filename);
     let output_task = output.clone();
-    tokio::task::spawn_blocking(move || -> Result<()> {
+    let archive_result = tokio::task::spawn_blocking(move || -> Result<()> {
         let file = File::create(&output_task)?;
         let encoder = GzEncoder::new(file, Compression::fast());
         let mut archive = tar::Builder::new(encoder);
@@ -5420,8 +5412,11 @@ async fn create_backup(
         Ok(())
     })
     .await
-    .map_err(ApiError::internal)?
     .map_err(ApiError::internal)?;
+    if let Err(error) = archive_result {
+        let _ = fs::remove_file(&output);
+        return Err(ApiError::internal(error));
+    }
     audit_event(
         &state,
         "backup_created",
@@ -5430,7 +5425,6 @@ async fn create_backup(
     );
     Ok(Json(json!({"ok":true,"filename":filename})))
 }
-
 fn shell_single_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
 }
@@ -5544,7 +5538,24 @@ async fn save_file(
             return Err(ApiError::bad_request("Unsafe file path"));
         }
     }
-    fs::write(target, body.content).map_err(ApiError::internal)?;
+    // Atomically replace the leaf entry instead of truncating it in place.
+    // If the leaf is swapped for a symlink after validation, rename replaces
+    // that symlink rather than following it.
+    let temporary = parent.join(format!(".blockharbor-save-{}", Uuid::new_v4()));
+    let write_result = (|| -> Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
+        file.write_all(body.content.as_bytes())?;
+        file.sync_all()?;
+        fs::rename(&temporary, &target)?;
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&temporary);
+        return Err(ApiError::internal(error));
+    }
     audit_event(
         &state,
         "server_file_saved",
