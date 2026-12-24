@@ -37,3 +37,13 @@
 
 .update-panel { margin-bottom: 18px; }
 .update-panel .audit-output { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Monaco editor integration */
+.editor-head{height:auto;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.editor-head>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.editor-actions{display:flex;align-items:center;gap:7px;flex-shrink:0}
+.editor-language{max-width:145px;padding:6px 8px;border:1px solid var(--border);border-radius:7px;background:var(--panel-raised);color:var(--text);font-size:9px}
+.monaco-host{width:100%;height:min(68vh,680px);min-height:400px;flex:1;background:var(--bg)}
+.monaco-host.hidden{display:none}
+.editor-pane textarea#file-editor{width:100%;min-height:400px;flex:1;resize:vertical;border:0;outline:0;background:var(--bg);color:var(--text);padding:15px;font:10px/1.7 var(--mono)}
+@media(max-width:560px){.editor-head{align-items:flex-start;flex-direction:column}.editor-actions{width:100%;flex-wrap:wrap}.editor-language{flex:1;max-width:none}.monaco-host{height:58vh;min-height:320px}.editor-pane textarea#file-editor{min-height:320px}}
