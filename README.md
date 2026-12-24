@@ -12,7 +12,7 @@ A self-hosted Minecraft server control panel written in Rust. BlockHarbor runs s
 - Account-based login with first-run administrator setup, additional member/admin accounts and password changes.
 - Start, graceful stop, restart, process status, uptime and live stdout/stderr console.
 - Bored2Join tools for common player moderation, permissions and world commands without joining the game.
-- Scoped file browser/editor for UTF-8 text files up to 1 MiB.
+- Scoped file browser with a Monaco code editor, automatic language detection, minimap, bracket-pair coloring and word-wrap controls; UTF-8 text files up to 1 MiB.
 - On-demand `.tar.gz` backups (the server must be stopped for a consistent archive), backup inventory and streamed backup downloads.
 - Copy-based Crafty/other-folder import; source files are not deleted or modified.
 
@@ -118,6 +118,7 @@ For PaperMC metadata requests, set `PANEL_CONTACT` in `/etc/blockharbor/panel.en
 - Security response headers include a restrictive Content Security Policy, frame denial, MIME sniffing protection and no-referrer policy.
 - Admin audit events are stored in `audit.jsonl`, rotated at roughly 5 MiB, and protected with owner-only permissions on Unix. Command contents are not logged.
 - Panel file APIs confine browsing and editing to each registered server folder, reject path traversal, avoid following symlinks in directory listings and refuse edits through symlinks.
+- The file manager loads pinned Monaco Editor 0.52.2 assets from jsDelivr on demand when a file is opened. If the CDN is unavailable, it falls back to the basic text editor.
 - The system service runs under a dedicated unprivileged account with service-level filesystem/kernel hardening under systemd. Server processes are children of that service account; this is **not per-server OS sandboxing**. Treat downloaded plugins, mods and server binaries as executable code from third parties.
 - All panel accounts currently share access to the one-machine server workspace. Account roles gate administrator settings, user management and provider credentials; they are not per-server tenancy/ownership.
 - The CurseForge API key is owner-readable but not encrypted at rest. Protect the host and backups.
