@@ -17,6 +17,9 @@ let selectedProfile = { name: 'balanced', view: 8, sim: 6 };
 let pendingPlayerAction = 'whitelist add';
 let consoleTimer;
 let toastTimer;
+let monacoEditor = null;
+let monacoLoadPromise = null;
+let editorWordWrap = true;
 
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -683,10 +686,6 @@ $('#run-doctor').addEventListener('click', runDoctor);
 
 // File manager with a lazily loaded Monaco editor and a plain-text fallback.
 const MONACO_BASE = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/';
-let monacoEditor = null;
-let monacoLoadPromise = null;
-let editorWordWrap = true;
-
 function loadMonaco() {
   if (window.monaco && window.monaco.editor) return Promise.resolve(window.monaco);
   if (monacoLoadPromise) return monacoLoadPromise;
@@ -849,7 +848,7 @@ $('#file-list').addEventListener('click', async event => {
       $('#file-editor').disabled = false;
       $('#file-editor').value = file.content;
     }
-    $('#editor-status').textContent = language + ' · Unsaved changes stay in your browser until you save.';
+    $('#editor-status').textContent = language + ' · Unsaved changes stay in your browser until you save.' + (loaded ? '' : ' · Monaco unavailable; using the basic editor');
   } catch (error) { toast(error.message, true); }
 });
 
