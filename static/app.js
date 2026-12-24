@@ -61,6 +61,7 @@ const themeLabels = {catppuccin:'Catppuccin Mocha', nord:'Nord', dark:'Plain dar
 function applyTheme(theme) {
   const safe = Object.hasOwn(themeLabels, theme) ? theme : 'catppuccin';
   document.documentElement.dataset.theme = safe;
+  updateMonacoTheme();
   localStorage.setItem('blockharbor-theme', safe);
   $$('[data-theme-choice]').forEach(button => button.classList.toggle('selected', button.dataset.themeChoice === safe));
   return safe;
@@ -680,42 +681,216 @@ async function runDoctor() {
 }
 $('#run-doctor').addEventListener('click', runDoctor);
 
-// File manager.
+// File manager with a lazily loaded Monaco editor and a plain-text fallback.
+const MONACO_BASE = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/';
+let monacoEditor = null;
+let monacoLoadPromise = null;
+let editorWordWrap = true;
+
+function loadMonaco() {
+  if (window.monaco && window.monaco.editor) return Promise.resolve(window.monaco);
+  if (monacoLoadPromise) return monacoLoadPromise;
+  window.MonacoEnvironment = {
+    getWorkerUrl: function () {
+      const workerScript = "self.MonacoEnvironment = { baseUrl: '" + MONACO_BASE + "' }; importScripts('" + MONACO_BASE + "vs/base/worker/workerMain.js');";
+      return 'data:text/javascript;charset=utf-8,' + encodeURIComponent(workerScript);
+    }
+  };
+  monacoLoadPromise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = MONACO_BASE + 'vs/loader.js';
+    script.async = true;
+    script.crossOrigin = 'anonymous';
+    script.dataset.monacoLoader = 'true';
+    script.onload = () => {
+      if (!window.require || !window.require.config) return reject(new Error('Monaco loader did not initialize.'));
+      window.require.config({ paths: { vs: MONACO_BASE + 'vs' } });
+      window.require(['vs/editor/editor.main'], () => {
+        if (window.monaco && window.monaco.editor) resolve(window.monaco);
+        else reject(new Error('Monaco editor did not initialize.'));
+      }, reject);
+    };
+    script.onerror = () => reject(new Error('Could not load Monaco from jsDelivr.'));
+    document.head.appendChild(script);
+  });
+  return monacoLoadPromise;
+}
+
+function updateMonacoTheme() {
+  if (!monacoEditor || !window.monaco) return;
+  const styles = getComputedStyle(document.documentElement);
+  const color = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
+  window.monaco.editor.defineTheme('blockharbor', {
+    base: 'vs-dark',
+    inherit: true,
+    rules: [],
+    colors: {
+      'editor.background': color('--bg', '#11111b'),
+      'editor.foreground': color('--text', '#cdd6f4'),
+      'editorLineNumber.foreground': color('--muted-2', '#7f87a6'),
+      'editorCursor.foreground': color('--accent', '#89b4fa'),
+      'editor.selectionBackground': color('--accent-soft', '#263c5b'),
+      'editor.lineHighlightBackground': color('--panel', '#1e1e2e')
+    }
+  });
+  window.monaco.editor.setTheme('blockharbor');
+}
+
+function detectEditorLanguage(path) {
+  const name = String(path || '').split('/').pop().toLowerCase();
+  if (name === 'server.properties' || name === 'bukkit.yml' || name === 'spigot.yml' || name === 'paper-global.yml' || name === 'paper-world-defaults.yml') return 'properties';
+  if (name === 'dockerfile' || name === 'containerfile') return 'dockerfile';
+  const ext = name.includes('.') ? name.split('.').pop() : '';
+  const languages = {
+    properties:'properties', json:'json', json5:'json', jsonc:'json', yml:'yaml', yaml:'yaml', toml:'toml',
+    java:'java', js:'javascript', mjs:'javascript', cjs:'javascript', jsx:'javascript', ts:'typescript', tsx:'typescript',
+    html:'html', htm:'html', css:'css', scss:'scss', less:'less', md:'markdown', markdown:'markdown',
+    sh:'shell', bash:'shell', zsh:'shell', fish:'shell', rs:'rust', xml:'xml', xhtml:'xml', sql:'sql',
+    py:'python', go:'go', php:'php', rb:'ruby', lua:'lua', ini:'ini', cfg:'ini', conf:'ini', log:'plaintext', txt:'plaintext'
+  };
+  return languages[ext] || 'plaintext';
+}
+
+async function ensureMonacoEditor() {
+  if (monacoEditor) return true;
+  try {
+    await loadMonaco();
+    monacoEditor = window.monaco.editor.create($('#monaco-host'), {
+      value: '', language: 'plaintext', theme: 'blockharbor',
+      automaticLayout: true, minimap: { enabled: true },
+      fontSize: 13, lineHeight: 21, fontFamily: 'ui-monospace, SFMono-Regular, Consolas, monospace',
+      tabSize: 2, insertSpaces: true, wordWrap: editorWordWrap ? 'on' : 'off',
+      scrollBeyondLastLine: false, smoothScrolling: true,
+      bracketPairColorization: { enabled: true }, guides: { indentation: true, bracketPairs: true },
+      renderWhitespace: 'selection', padding: { top: 12, bottom: 12 },
+      automaticLayout: true, glyphMargin: false
+    });
+    $('#monaco-host').classList.remove('hidden');
+    $('#file-editor').classList.add('hidden');
+    monacoEditor.onDidChangeModelContent(() => {
+      if (currentFile) $('#editor-status').textContent = 'Unsaved changes · Ctrl+S to save';
+    });
+    monacoEditor.addCommand(window.monaco.KeyMod.CtrlCmd | window.monaco.KeyCode.KeyS, saveCurrentFile);
+    updateMonacoTheme();
+    return true;
+  } catch (error) {
+    monacoLoadPromise = null;
+    $('#monaco-host').classList.add('hidden');
+    $('#file-editor').classList.remove('hidden');
+    $('#editor-status').textContent = 'Monaco could not load; using the basic editor instead. Check CDN access and refresh to retry.';
+    return false;
+  }
+}
+
+function clearFileEditor() {
+  currentFile = '';
+  $('#file-editor').value = '';
+  $('#file-editor').disabled = true;
+  $('#editor-name').textContent = 'No file selected';
+  $('#save-file').disabled = true;
+  $('#editor-status').textContent = 'Text files up to 1 MiB';
+  if (monacoEditor) monacoEditor.setValue('');
+}
+
 $('#files-server').addEventListener('change', event => {
-  selectedFiles = event.target.value; currentDir = ''; currentFile = '';
-  $('#file-editor').value=''; $('#editor-name').textContent='No file selected'; $('#save-file').disabled=true; loadFiles();
+  selectedFiles = event.target.value;
+  currentDir = '';
+  clearFileEditor();
+  loadFiles();
 });
 $('#file-refresh').addEventListener('click', loadFiles);
 async function loadFiles() {
   if (!selectedFiles) return;
   try {
-    const data = await api(`/servers/${encodeURIComponent(selectedFiles)}/files?path=${encodeURIComponent(currentDir)}`);
+    const data = await api('/servers/' + encodeURIComponent(selectedFiles) + '/files?path=' + encodeURIComponent(currentDir));
     $('#file-breadcrumb').textContent = '/' + currentDir;
     const rows = [];
     if (currentDir) rows.push('<button class="file-row" data-file-up><span class="file-type">↰</span> .. <small>Parent</small></button>');
     for (const entry of data.entries) {
       const dir = entry.kind === 'directory';
-      rows.push(`<button class="file-row" data-file-name="${esc(entry.name)}" data-file-kind="${dir?'directory':'file'}"><span class="file-type">${dir?'▰':'▤'}</span>${esc(entry.name)}<small>${dir?'Folder':fmtBytes(entry.size)}</small></button>`);
+      rows.push('<button class="file-row" data-file-name="' + esc(entry.name) + '" data-file-kind="' + (dir ? 'directory' : 'file') + '"><span class="file-type">' + (dir ? '▰' : '▤') + '</span>' + esc(entry.name) + '<small>' + (dir ? 'Folder' : fmtBytes(entry.size)) + '</small></button>');
     }
     $('#file-list').innerHTML = rows.join('') || '<div class="empty-inline">This folder is empty.</div>';
   } catch (error) { $('#file-list').textContent = error.message; }
 }
+
 $('#file-list').addEventListener('click', async event => {
-  const row = event.target.closest('[data-file-name], [data-file-up]'); if (!row) return;
-  if (row.hasAttribute('data-file-up')) { currentDir = currentDir.split('/').slice(0,-1).join('/'); currentFile=''; $('#file-editor').value=''; $('#editor-name').textContent='No file selected'; $('#save-file').disabled=true; return loadFiles(); }
-  const name = row.dataset.fileName; const path = currentDir ? `${currentDir}/${name}` : name;
-  if (row.dataset.fileKind === 'directory') { currentDir = path; currentFile=''; $('#file-editor').value=''; $('#editor-name').textContent='No file selected'; $('#save-file').disabled=true; return loadFiles(); }
+  const row = event.target.closest('[data-file-name], [data-file-up]');
+  if (!row) return;
+  if (row.hasAttribute('data-file-up')) {
+    currentDir = currentDir.split('/').slice(0, -1).join('/');
+    clearFileEditor();
+    return loadFiles();
+  }
+  const name = row.dataset.fileName;
+  const path = currentDir ? currentDir + '/' + name : name;
+  if (row.dataset.fileKind === 'directory') {
+    currentDir = path;
+    clearFileEditor();
+    return loadFiles();
+  }
   try {
-    const file = await api(`/servers/${encodeURIComponent(selectedFiles)}/file?path=${encodeURIComponent(path)}`);
-    currentFile = path; $('#editor-name').textContent = path; $('#file-editor').value = file.content; $('#file-editor').disabled=false; $('#save-file').disabled=false; $('#editor-status').textContent = 'Unsaved changes stay in your browser until you save.';
+    const file = await api('/servers/' + encodeURIComponent(selectedFiles) + '/file?path=' + encodeURIComponent(path));
+    currentFile = path;
+    $('#editor-name').textContent = path;
+    $('#save-file').disabled = false;
+    const language = detectEditorLanguage(path);
+    $('#editor-language').value = language;
+    const loaded = await ensureMonacoEditor();
+    if (loaded && monacoEditor) {
+      window.monaco.editor.setModelLanguage(monacoEditor.getModel(), language);
+      monacoEditor.setValue(file.content);
+      $('#monaco-host').classList.remove('hidden');
+      $('#file-editor').classList.add('hidden');
+      requestAnimationFrame(() => monacoEditor && monacoEditor.layout());
+    } else {
+      $('#monaco-host').classList.add('hidden');
+      $('#file-editor').classList.remove('hidden');
+      $('#file-editor').disabled = false;
+      $('#file-editor').value = file.content;
+    }
+    $('#editor-status').textContent = language + ' · Unsaved changes stay in your browser until you save.';
   } catch (error) { toast(error.message, true); }
 });
-$('#save-file').addEventListener('click', async () => {
-  if (!currentFile || !selectedFiles) return;
-  try { await api(`/servers/${encodeURIComponent(selectedFiles)}/file`, {method:'PUT',body:JSON.stringify({path:currentFile,content:$('#file-editor').value})}); $('#editor-status').textContent='Saved successfully.'; toast('File saved'); }
-  catch (error) { toast(error.message, true); }
+
+$('#editor-language').addEventListener('change', event => {
+  if (monacoEditor && window.monaco) window.monaco.editor.setModelLanguage(monacoEditor.getModel(), event.target.value);
+  $('#editor-status').textContent = event.target.value + ' · Language mode changed';
+});
+$('#editor-wrap').addEventListener('click', () => {
+  editorWordWrap = !editorWordWrap;
+  if (monacoEditor) monacoEditor.updateOptions({ wordWrap: editorWordWrap ? 'on' : 'off' });
+  $('#editor-wrap').textContent = editorWordWrap ? 'Wrap on' : 'Wrap off';
+  $('#editor-wrap').setAttribute('aria-pressed', String(editorWordWrap));
+});
+$('#file-editor').addEventListener('input', () => {
+  if (currentFile) $('#editor-status').textContent = 'Unsaved changes · Ctrl+S to save';
+});
+$('#file-editor').addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault();
+    saveCurrentFile();
+  }
 });
 
+async function saveCurrentFile() {
+  if (!currentFile || !selectedFiles) return;
+  const content = monacoEditor && !$('#monaco-host').classList.contains('hidden') ? monacoEditor.getValue() : $('#file-editor').value;
+  const button = $('#save-file');
+  button.disabled = true;
+  button.textContent = 'Saving…';
+  try {
+    await api('/servers/' + encodeURIComponent(selectedFiles) + '/file', { method: 'PUT', body: JSON.stringify({ path: currentFile, content }) });
+    $('#editor-status').textContent = 'Saved successfully.';
+    toast('File saved');
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    button.disabled = !currentFile;
+    button.textContent = 'Save changes';
+  }
+}
+$('#save-file').addEventListener('click', saveCurrentFile);
 // Live process telemetry; values are measured from the managed process and console output.
 async function refreshPerformance(requestTps = true) {
   if (!selectedOptimizer) selectedOptimizer = $('#opt-server').value;
