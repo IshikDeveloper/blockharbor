@@ -702,10 +702,15 @@ async fn auth_login(
     let key = peer.ip().to_string();
     {
         let attempts = state.login_attempts.lock().await;
-        if let Some((count, started)) = attempts.get(&key) {
-            if started.elapsed() < Duration::from_secs(300) && *count >= 10 {
-                return (StatusCode::TOO_MANY_REQUESTS, Json(json!({"error":"Too many login attempts. Wait five minutes and try again."}))).into_response();
-            }
+        if let Some((count, started)) = attempts.get(&key)
+            && started.elapsed() < Duration::from_secs(300)
+            && *count >= 10
+        {
+            return (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({"error":"Too many login attempts. Wait five minutes and try again."})),
+            )
+                .into_response();
         }
     }
     let user = state
@@ -1389,18 +1394,16 @@ async fn doctor_summary(State(state): State<AppState>) -> ApiResult {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| name.ends_with(".tar.gz"))
+                && let Ok(metadata) = entry.metadata()
             {
-                if let Ok(metadata) = entry.metadata() {
-                    backup_count += 1;
-                    backup_bytes = backup_bytes.saturating_add(metadata.len());
-                    if let Ok(modified) = metadata.modified() {
-                        if latest_backup
-                            .map(|previous| modified > previous)
-                            .unwrap_or(true)
-                        {
-                            latest_backup = Some(modified);
-                        }
-                    }
+                backup_count += 1;
+                backup_bytes = backup_bytes.saturating_add(metadata.len());
+                if let Ok(modified) = metadata.modified()
+                    && latest_backup
+                        .map(|previous| modified > previous)
+                        .unwrap_or(true)
+                {
+                    latest_backup = Some(modified);
                 }
             }
         }
@@ -1619,16 +1622,14 @@ async fn append_log(state: &AppState, id: &str, text: String) {
         if text.contains("Can't keep up") || text.to_ascii_lowercase().contains("overloaded") {
             rt.lag_warnings = rt.lag_warnings.saturating_add(1);
         }
-        if text.contains("TPS from last 1m") {
-            if let Some(numbers) = text.rsplit(':').next() {
-                if let Some(first) = numbers
-                    .split(',')
-                    .next()
-                    .and_then(|value| value.trim().parse::<f32>().ok())
-                {
-                    rt.tps_1m = Some(first.clamp(0.0, 20.0));
-                }
-            }
+        if text.contains("TPS from last 1m")
+            && let Some(numbers) = text.rsplit(':').next()
+            && let Some(first) = numbers
+                .split(',')
+                .next()
+                .and_then(|value| value.trim().parse::<f32>().ok())
+        {
+            rt.tps_1m = Some(first.clamp(0.0, 20.0));
         }
         if let Some(value) = parse_mspt(&text) {
             rt.mspt = Some(value);
@@ -1653,8 +1654,7 @@ fn parse_mspt(text: &str) -> Option<f32> {
         let end = lower.find("ms")?;
         return lower[..end]
             .split(|c: char| !(c.is_ascii_digit() || c == '.'))
-            .filter(|part| !part.is_empty())
-            .last()?
+            .rfind(|part| !part.is_empty())?
             .parse::<f32>()
             .ok();
     }
@@ -2052,11 +2052,11 @@ async fn import_crafty(
     }
     let mut allowed = false;
     for root in &state.import_roots {
-        if let Ok(root) = fs::canonicalize(root) {
-            if source.starts_with(root) {
-                allowed = true;
-                break;
-            }
+        if let Ok(root) = fs::canonicalize(root)
+            && source.starts_with(root)
+        {
+            allowed = true;
+            break;
         }
     }
     if !allowed {
@@ -2128,7 +2128,7 @@ async fn import_crafty(
         &state,
         "server_imported",
         &session.username,
-        &format!("{}", name),
+        &name.to_string(),
     );
     Ok(Json(
         json!({"ok":true,"id":id,"message":"Files imported. Review the startup arguments, then start the server."}),
@@ -2179,7 +2179,7 @@ async fn create_server(
             "Server name must be 1–48 characters.",
         ));
     }
-    if memory_mib < 512 || memory_mib > 131072 {
+    if !(512..=131072).contains(&memory_mib) {
         return Err(ApiError::bad_request(
             "Memory must be between 512 MiB and 131072 MiB.",
         ));
@@ -2262,9 +2262,7 @@ async fn create_server(
         Some(path.to_string_lossy().to_string())
     } else {
         fs::write(workdir.join("server.jar"), &bytes).map_err(ApiError::internal)?;
-        let properties = format!(
-            "# Generated by BlockHarbor\nserver-port=25565\nmax-players=20\nview-distance=8\nsimulation-distance=6\nmotd=A Minecraft Server\nonline-mode=true\nenable-command-block=false\nsync-chunk-writes=true\n"
-        );
+        let properties = "# Generated by BlockHarbor\nserver-port=25565\nmax-players=20\nview-distance=8\nsimulation-distance=6\nmotd=A Minecraft Server\nonline-mode=true\nenable-command-block=false\nsync-chunk-writes=true\n".to_string();
         fs::write(workdir.join("server.properties"), properties).map_err(ApiError::internal)?;
         None
     };
@@ -3102,10 +3100,10 @@ fn find_file_recursive(root: &Path, name: &str, depth: usize) -> Option<PathBuf>
         if metadata.is_file() && path.file_name().and_then(|value| value.to_str()) == Some(name) {
             return Some(path);
         }
-        if metadata.is_dir() {
-            if let Some(found) = find_file_recursive(&path, name, depth + 1) {
-                return Some(found);
-            }
+        if metadata.is_dir()
+            && let Some(found) = find_file_recursive(&path, name, depth + 1)
+        {
+            return Some(found);
         }
     }
     None
@@ -3447,23 +3445,20 @@ async fn search_curseforge(
             ("pageSize", "24"),
             ("index", "0"),
         ]);
-    if let Some(version) = query.get("game_version") {
-        if !version.is_empty() {
-            request = request.query(&[("gameVersion", version)]);
-        }
+    if let Some(version) = query.get("game_version")
+        && !version.is_empty()
+    {
+        request = request.query(&[("gameVersion", version)]);
     }
-    if kind == "mod" {
-        if let Some(loader_type) = query
+    if kind == "mod"
+        && let Some(loader_type) = query
             .get("loader")
             .and_then(|loader| curseforge_loader_type(loader))
-        {
-            if query
-                .get("game_version")
-                .is_some_and(|version| !version.is_empty())
-            {
-                request = request.query(&[("modLoaderType", loader_type)]);
-            }
-        }
+        && query
+            .get("game_version")
+            .is_some_and(|version| !version.is_empty())
+    {
+        request = request.query(&[("modLoaderType", loader_type)]);
     }
     let response = request
         .send()
@@ -3513,23 +3508,20 @@ async fn curseforge_files(
         .get(format!("https://api.curseforge.com/v1/mods/{mod_id}/files"))
         .header("x-api-key", key)
         .query(&[("pageSize", "50"), ("index", "0")]);
-    if let Some(version) = query.get("game_version") {
-        if !version.is_empty() {
-            request = request.query(&[("gameVersion", version)]);
-        }
+    if let Some(version) = query.get("game_version")
+        && !version.is_empty()
+    {
+        request = request.query(&[("gameVersion", version)]);
     }
-    if query.get("kind").map(String::as_str) == Some("mod") {
-        if let Some(loader_type) = query
+    if query.get("kind").map(String::as_str) == Some("mod")
+        && let Some(loader_type) = query
             .get("loader")
             .and_then(|loader| curseforge_loader_type(loader))
-        {
-            if query
-                .get("game_version")
-                .is_some_and(|version| !version.is_empty())
-            {
-                request = request.query(&[("modLoaderType", loader_type)]);
-            }
-        }
+        && query
+            .get("game_version")
+            .is_some_and(|version| !version.is_empty())
+    {
+        request = request.query(&[("modLoaderType", loader_type)]);
     }
     let response = request
         .send()
@@ -3573,12 +3565,12 @@ async fn install_curseforge(
         .game_version
         .as_deref()
         .filter(|version| !version.is_empty())
+        && !def.minecraft_version.is_empty()
+        && game_version != def.minecraft_version
     {
-        if !def.minecraft_version.is_empty() && game_version != def.minecraft_version {
-            return Err(ApiError::bad_request(
-                "The selected Minecraft version does not match this server.",
-            ));
-        }
+        return Err(ApiError::bad_request(
+            "The selected Minecraft version does not match this server.",
+        ));
     }
     if body.kind == "mod"
         && body
@@ -3711,10 +3703,11 @@ async fn install_curseforge(
     let temp = target_dir.join(format!(".{filename}.blockharbor-download"));
     fs::write(&temp, &bytes).map_err(ApiError::internal)?;
     fs::rename(&temp, &target).map_err(ApiError::internal)?;
-    if let Some(old) = old_path {
-        if old != target && old.exists() {
-            fs::remove_file(old).map_err(ApiError::internal)?;
-        }
+    if let Some(old) = old_path
+        && old != target
+        && old.exists()
+    {
+        fs::remove_file(old).map_err(ApiError::internal)?;
     }
     let manifest_path = def.workdir.join("blockharbor-curseforge.json");
     let mut manifest: Vec<Value> = fs::read(&manifest_path)
@@ -3787,16 +3780,14 @@ async fn check_curseforge_updates(
         if !game_version.is_empty() {
             request = request.query(&[("gameVersion", game_version)]);
         }
-        if kind == "mod" {
-            if let Some(loader_type) = entry
+        if kind == "mod"
+            && let Some(loader_type) = entry
                 .get("loader")
                 .and_then(Value::as_str)
                 .and_then(curseforge_loader_type)
-            {
-                if !game_version.is_empty() {
-                    request = request.query(&[("modLoaderType", loader_type)]);
-                }
-            }
+            && !game_version.is_empty()
+        {
+            request = request.query(&[("modLoaderType", loader_type)]);
         }
         let response = match request.send().await {
             Ok(response) if response.status().is_success() => response,
@@ -4455,14 +4446,13 @@ async fn search_modrinth(Query(query): Query<HashMap<String, String>>) -> ApiRes
             facets.push(vec![format!("categories:{category}")]);
         }
     }
-    if let Some(version) = query.get("game_version").filter(|value| !value.is_empty()) {
-        if version.len() <= 16
-            && version
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
-        {
-            facets.push(vec![format!("versions:{version}")]);
-        }
+    if let Some(version) = query.get("game_version").filter(|value| !value.is_empty())
+        && version.len() <= 16
+        && version
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+    {
+        facets.push(vec![format!("versions:{version}")]);
     }
     let facets_json = serde_json::to_string(&facets).map_err(ApiError::internal)?;
     let client = reqwest::Client::builder()
@@ -4645,10 +4635,11 @@ async fn install_modrinth(
     let temp = target_dir.join(format!(".{filename}.blockharbor-download"));
     fs::write(&temp, &bytes).map_err(ApiError::internal)?;
     fs::rename(&temp, &target).map_err(ApiError::internal)?;
-    if let Some(old) = old_path {
-        if old != target && old.exists() {
-            fs::remove_file(old).map_err(ApiError::internal)?;
-        }
+    if let Some(old) = old_path
+        && old != target
+        && old.exists()
+    {
+        fs::remove_file(old).map_err(ApiError::internal)?;
     }
     let manifest_path = def.workdir.join("blockharbor-modrinth.json");
     let mut manifest: Vec<Value> = fs::read(&manifest_path)
@@ -4791,10 +4782,10 @@ async fn install_pumpkin_market(
     let mut download_request = download_client.get(format!(
         "https://market.pumpkinmc.org/api/v1/rest/plugins/{public_id}/download"
     ));
-    if let Ok(token) = env::var("PUMPKIN_MARKET_TOKEN") {
-        if !token.trim().is_empty() {
-            download_request = download_request.bearer_auth(token.trim());
-        }
+    if let Ok(token) = env::var("PUMPKIN_MARKET_TOKEN")
+        && !token.trim().is_empty()
+    {
+        download_request = download_request.bearer_auth(token.trim());
     }
     let response = download_request
         .send()
@@ -4850,10 +4841,11 @@ async fn install_pumpkin_market(
     let temp = target_dir.join(format!(".{filename}.blockharbor-download"));
     fs::write(&temp, &bytes).map_err(ApiError::internal)?;
     fs::rename(&temp, &target).map_err(ApiError::internal)?;
-    if let Some(old) = old_path {
-        if old != target && old.exists() {
-            fs::remove_file(old).map_err(ApiError::internal)?;
-        }
+    if let Some(old) = old_path
+        && old != target
+        && old.exists()
+    {
+        fs::remove_file(old).map_err(ApiError::internal)?;
     }
     let manifest_path = def.workdir.join("blockharbor-pumpkin.json");
     let mut manifest: Vec<Value> = fs::read(&manifest_path)
@@ -4954,10 +4946,10 @@ async fn github_latest_blockharbor_release() -> Result<Value, ApiError> {
     let client = metadata_client()?;
     let mut request =
         client.get("https://api.github.com/repos/IshikDeveloper/blockharbor/releases/latest");
-    if let Ok(token) = env::var("BLOCKHARBOR_GITHUB_TOKEN") {
-        if !token.trim().is_empty() {
-            request = request.bearer_auth(token.trim());
-        }
+    if let Ok(token) = env::var("BLOCKHARBOR_GITHUB_TOKEN")
+        && !token.trim().is_empty()
+    {
+        request = request.bearer_auth(token.trim());
     }
     let response = request.send().await.map_err(ApiError::internal)?;
     if response.status() == StatusCode::NOT_FOUND
@@ -5026,10 +5018,10 @@ async fn stage_blockharbor_update(
         .ok_or_else(|| ApiError::bad_request("Release asset URL is missing."))?;
     let client = safe_download_client(&["github.com", "release-assets.githubusercontent.com"])?;
     let mut request = client.get(url);
-    if let Ok(token) = env::var("BLOCKHARBOR_GITHUB_TOKEN") {
-        if !token.trim().is_empty() {
-            request = request.bearer_auth(token.trim());
-        }
+    if let Ok(token) = env::var("BLOCKHARBOR_GITHUB_TOKEN")
+        && !token.trim().is_empty()
+    {
+        request = request.bearer_auth(token.trim());
     }
     let response = request
         .send()
@@ -5132,7 +5124,7 @@ async fn update_server_software(
     }
     let bytes = read_response_limited(response, 512 * 1024 * 1024, "Server update").await?;
     verify_artifact_digest(&bytes, &artifact.expected_sha256, "Server update")?;
-    create_backup(
+    let _ = create_backup(
         State(state.clone()),
         AxumPath(id.clone()),
         Extension(session.clone()),
