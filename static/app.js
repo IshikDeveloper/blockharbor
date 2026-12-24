@@ -716,7 +716,7 @@ function loadMonaco() {
 }
 
 function updateMonacoTheme() {
-  if (!monacoEditor || !window.monaco) return;
+  if (!window.monaco) return;
   const styles = getComputedStyle(document.documentElement);
   const color = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
   window.monaco.editor.defineTheme('blockharbor', {
@@ -732,7 +732,7 @@ function updateMonacoTheme() {
       'editor.lineHighlightBackground': color('--panel', '#1e1e2e')
     }
   });
-  window.monaco.editor.setTheme('blockharbor');
+  if (monacoEditor) window.monaco.editor.setTheme('blockharbor');
 }
 
 function detectEditorLanguage(path) {
@@ -754,6 +754,7 @@ async function ensureMonacoEditor() {
   if (monacoEditor) return true;
   try {
     await loadMonaco();
+    updateMonacoTheme();
     monacoEditor = window.monaco.editor.create($('#monaco-host'), {
       value: '', language: 'plaintext', theme: 'blockharbor',
       automaticLayout: true, minimap: { enabled: true },
