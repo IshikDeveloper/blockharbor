@@ -59,6 +59,7 @@ struct AppState {
     users_file: PathBuf,
     sessions: Arc<Mutex<HashMap<String, Session>>>,
     login_attempts: Arc<Mutex<HashMap<String, (u32, Instant)>>>,
+    start_locks: Arc<Mutex<HashMap<String, Arc<Mutex<()>>>>>,
     action_limits: Arc<Mutex<HashMap<String, (u32, Instant)>>>,
     provider_settings: Arc<RwLock<ProviderSettings>>,
     provider_file: PathBuf,
@@ -386,6 +387,7 @@ async fn main() -> Result<()> {
         users_file,
         sessions: Arc::new(Mutex::new(HashMap::new())),
         login_attempts: Arc::new(Mutex::new(HashMap::new())),
+        start_locks: Arc::new(Mutex::new(HashMap::new())),
         action_limits: Arc::new(Mutex::new(HashMap::new())),
         provider_settings: Arc::new(RwLock::new(provider_settings)),
         provider_file,
@@ -424,7 +426,10 @@ async fn main() -> Result<()> {
         .route("/doctor/summary", get(doctor_summary))
         .route("/servers", get(list_servers))
         .route("/servers/import-crafty", post(import_crafty))
-        .route("/servers/create", post(create_server))
+        .route(
+            "/servers/create",
+            post(create_server).layer(axum::extract::DefaultBodyLimit::max(512 * 1024 * 1024)),
+        )
         .route("/servers/create-download", post(create_server_download))
         .route("/servers/{id}/allocate", post(set_allocate))
         .route("/servers/{id}/optimize", post(optimize_server))
@@ -471,7 +476,6 @@ async fn main() -> Result<()> {
         .route("/servers/{id}/backup", post(create_backup))
         .route("/servers/{id}/backups", get(list_backups))
         .route("/servers/{id}/backups/{filename}", get(download_backup))
-        .layer(axum::extract::DefaultBodyLimit::max(512 * 1024 * 1024))
         .route_layer(middleware::from_extractor_with_state::<RequireAuth, _>(
             state.clone(),
         ));
@@ -701,10 +705,19 @@ async fn auth_login(
     }
     let key = peer.ip().to_string();
     {
-        let attempts = state.login_attempts.lock().await;
+        let mut attempts = state.login_attempts.lock().await;
+        attempts.retain(|_, (_, started)| started.elapsed() < Duration::from_secs(300));
+        if attempts.len() >= 4096 && !attempts.contains_key(&key)
+            && let Some(oldest_key) = attempts
+                .iter()
+                .min_by_key(|(_, (_, started))| *started)
+                .map(|(ip, _)| ip.clone())
+        {
+            attempts.remove(&oldest_key);
+        }
         if let Some((count, started)) = attempts.get(&key)
-            && started.elapsed() < Duration::from_secs(300)
             && *count >= 10
+            && started.elapsed() < Duration::from_secs(300)
         {
             return (
                 StatusCode::TOO_MANY_REQUESTS,
@@ -1736,6 +1749,17 @@ async fn restart_server(
 }
 
 async fn launch_for_id(state: &AppState, id: &str) -> std::result::Result<u32, ApiError> {
+    // Serialize startup attempts per server. The lock is held until the child
+    // has been spawned and its runtime entry has been registered.
+    let start_lock = {
+        let mut locks = state.start_locks.lock().await;
+        locks
+            .entry(id.to_string())
+            .or_insert_with(|| Arc::new(Mutex::new(())))
+            .clone()
+    };
+    let _start_guard = start_lock.lock().await;
+
     if is_running(state, id).await {
         return Err(ApiError::conflict("This server is already running."));
     }
@@ -1744,6 +1768,14 @@ async fn launch_for_id(state: &AppState, id: &str) -> std::result::Result<u32, A
         .map_err(|_| ApiError::bad_request("Server directory does not exist"))?;
     let executable = def.executable.as_deref().unwrap_or(&def.java);
     let mut cmd = Command::new(executable);
+    // Do not leak panel credentials or configuration into server/plugin
+    // processes. Preserve only the small set of conventional runtime vars.
+    cmd.env_clear();
+    for key in ["PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "JAVA_HOME"] {
+        if let Some(value) = env::var_os(key) {
+            cmd.env(key, value);
+        }
+    }
     cmd.args(&def.args)
         .current_dir(&workdir)
         .stdin(Stdio::piped())
