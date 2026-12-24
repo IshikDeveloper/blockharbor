@@ -5399,7 +5399,11 @@ async fn create_backup(
     fs::create_dir_all(&backup_dir).map_err(ApiError::internal)?;
     let stamp = Local::now().format("%Y%m%d-%H%M%S").to_string();
     let suffix = Uuid::new_v4().simple().to_string();
-    let filename = format!("{}-{stamp}-{}.tar.gz", safe_filename(&def.name), &suffix[..8]);
+    let filename = format!(
+        "{}-{stamp}-{}.tar.gz",
+        safe_filename(&def.name),
+        &suffix[..8]
+    );
     let output = backup_dir.join(&filename);
     let output_task = output.clone();
     let archive_result = tokio::task::spawn_blocking(move || -> Result<()> {
