@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#11111b">
+  <title>BlockHarbor — Server management</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="BlockHarbor home">
+        <span class="brand-mark">B</span>
+        <span><span class="brand-name">blockharbor</span><span class="brand-sub">SERVER MANAGEMENT</span></span>
+      </a>
+      <div class="nav-group">
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav">
+          <button class="nav-item active" data-view="overview"><span class="nav-icon">◫</span>Overview</button>
+          <button class="nav-item" data-view="servers"><span class="nav-icon">▣</span>Servers<span id="server-nav-count" class="nav-count">0</span></button>
+          <button class="nav-item" data-view="create"><span class="nav-icon">＋</span>Create server</button>
+          <button class="nav-item" data-view="console"><span class="nav-icon">⌘</span>Console</button>
+          <button class="nav-item" data-view="bored"><span class="nav-icon">✦</span>Bored2Join</button>
+        </nav>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">SERVER TOOLS</div>
+        <nav class="nav">
+          <button class="nav-item" data-view="mods"><span class="nav-icon">⬡</span>Mods & plugins</button>
+          <button class="nav-item" data-view="updates"><span class="nav-icon">↻</span>Update center</button>
+          <button class="nav-item" data-view="doctor"><span class="nav-icon">✚</span>BlockHarbor Doctor</button>
+          <button class="nav-item" data-view="optimizer"><span class="nav-icon">⌁</span>Optimizer</button>
+          <button class="nav-item" data-view="files"><span class="nav-icon">▤</span>File manager</button>
+          <button class="nav-item" data-view="backups"><span class="nav-icon">◷</span>Backups</button>
+          <button class="nav-item" data-view="migration"><span class="nav-icon">⇄</span>Import & migrate</button>
+        </nav>
+      </div>
+      <div class="sidebar-bottom">
+        <div class="node-card"><span class="node-indicator"></span><span><strong>Local node</strong><small>Native process management</small></span></div>
+        <button class="nav-item settings-link" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+        <div class="version-row"><span>BLOCKHARBOR</span><span>v1.1.0</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="crumb"><span>Control panel</span><span class="crumb-sep">/</span><strong id="page-name">Overview</strong></div>
+        <div class="top-actions"><span class="secure-pill"><i></i>Private session</span><button id="logout" class="icon-button" title="Lock panel" aria-label="Lock panel">↗</button><div class="avatar">B</div></div>
+      </header>
+
+      <div class="content">
+        <section class="page active" id="view-overview">
+          <div class="hero-row">
+            <div><div class="eyebrow">YOUR SERVER WORKSPACE</div><h1>Everything running smoothly?</h1><p class="subtitle">A clearer view of your Minecraft servers, performance and tools.</p></div>
+            <button class="button primary" data-goto="create">＋ Create a server</button>
+          </div>
+          <div class="stats-grid">
+            <article class="stat-card"><div class="stat-heading"><span>Servers</span><span class="stat-symbol">▣</span></div><div class="stat-number" id="stat-total">—</div><div class="stat-note">Registered instances</div></article>
+            <article class="stat-card"><div class="stat-heading"><span>Online</span><span class="stat-symbol green">●</span></div><div class="stat-number" id="stat-online">—</div><div class="stat-note">Running processes</div></article>
+            <article class="stat-card"><div class="stat-heading"><span>CPU usage</span><span class="stat-symbol">⌁</span></div><div class="stat-number"><span id="stat-cpu">—</span><small>%</small></div><div class="meter"><i id="cpu-meter"></i></div></article>
+            <article class="stat-card"><div class="stat-heading"><span>Memory usage</span><span class="stat-symbol amber">▤</span></div><div class="stat-number"><span id="stat-ram">—</span><small>%</small></div><div class="meter"><i id="ram-meter"></i></div><div class="stat-note" id="ram-detail">System memory</div></article>
+          </div>
+          <div class="section-heading"><div><h2>Your servers</h2><p class="muted">Quick controls and current status.</p></div><button class="text-button" data-goto="servers">View all →</button></div>
+          <div id="overview-servers" class="server-grid"></div>
+          <div id="empty-state" class="empty-state hidden"><div class="empty-icon">▣</div><h3>Your first server starts here</h3><p>Create a fresh server or import an existing server folder. You can keep the original files untouched while you test.</p><div class="empty-actions"><button class="button primary" data-goto="create">Create server</button><button class="button secondary" data-goto="migration">Import existing server</button></div></div>
+          <div class="feature-strip"><span class="feature-icon">✦</span><span><strong>One panel, less server babysitting.</strong><small>Manage processes, discover plugins, tune settings and run player commands without opening the game.</small></span></div>
+        </section>
+
+        <section class="page" id="view-servers">
+          <div class="page-heading"><div><div class="eyebrow">MANAGEMENT</div><h1>Servers</h1><p class="subtitle">All of your instances, in one place.</p></div><button class="button primary" data-goto="create">＋ New server</button></div>
+          <div id="all-servers" class="server-grid"></div>
+        </section>
+
+        <section class="page" id="view-create">
+          <div class="page-heading"><div><div class="eyebrow">GET STARTED</div><h1>Create a server</h1><p class="subtitle">A guided setup flow. Choose your software, add its server file and configure memory.</p></div></div>
+          <div class="create-layout">
+            <form id="create-form" class="panel form-panel">
+              <div class="form-section"><div class="section-kicker">01 / BASICS</div><label>Server name<input id="create-name" maxlength="48" required placeholder="My survival server"></label>
+                <label>Server software<select id="create-software" required>
+                  <optgroup label="Popular Java servers">
+                    <option value="Paper" selected>Paper — recommended for most servers</option>
+                    <option value="Purpur">Purpur — extra configuration</option>
+                    <option value="Folia">Folia — region-threaded</option>
+                    <option value="Fabric">Fabric — lightweight mod loader</option>
+                    <option value="Forge">Forge — mod loader</option>
+                    <option value="NeoForge">NeoForge — mod loader</option>
+                    <option value="Quilt">Quilt — mod loader</option>
+                    <option value="Vanilla" disabled class="vanilla-option">Vanilla — crossed out (you know why)</option>
+                  </optgroup>
+                  <optgroup label="Featured native server">
+                    <option value="Pumpkin">Pumpkin — Rust · native server</option>
+                  </optgroup>
+                  <optgroup label="Experimental / community Rust projects · manual upload">
+                    <option value="Calcite">Calcite</option>
+                    <option value="BeichenMC">BeichenMC</option>
+                    <option value="Soulshale">Soulshale</option>
+                    <option value="gritmc">gritmc</option>
+                    <option value="Coral">Coral</option>
+                    <option value="Infrarust">Infrarust</option>
+                    <option value="Temper">Temper</option>
+                    <option value="Spinel">Spinel</option>
+                    <option value="Steel MC">Steel MC</option>
+                    <option value="PicoLimbo">PicoLimbo — limbo-focused</option>
+                    <option value="KittyMC">KittyMC</option>
+                    <option value="Oxide">Oxide</option>
+                    <option value="PKMC">PKMC</option>
+                    <option value="FerrumC">FerrumC</option>
+                    <option value="Hyperion">Hyperion</option>
+                    <option value="Cactus">Cactus</option>
+                    <option value="Valence">Valence</option>
+                    <option value="Bamboo">Bamboo</option>
+                    <option value="MCHPRS">MCHPRS — redstone-focused</option>
+                    <option value="Feather">Feather</option>
+                  </optgroup>
+                </select><span class="field-hint" id="software-hint">Paper is a strong general-purpose default for plugins, performance and broad compatibility.</span></label>
+              </div>
+              <div class="form-section" id="version-options"><div class="section-kicker">02 / GAME VERSION</div>
+                <label>Minecraft version<select id="create-game-version" required><option value="">Loading official releases…</option></select><span class="field-hint">Pick a Minecraft release. BlockHarbor resolves the newest stable build of the selected server software for that release.</span></label>
+                <div id="create-release-status" class="release-status"><span class="provider-dot"></span>Checking official release metadata…</div>
+              </div>
+              <div class="form-section hidden" id="upload-options"><div class="section-kicker">02 / SERVER FILE</div>
+                <label class="upload-zone" for="server-upload"><span class="upload-symbol">↑</span><strong id="upload-title">Choose native server binary</strong><small id="upload-help">Select the executable binary provided by the project.</small><input id="server-upload" type="file"><span id="upload-filename" class="upload-filename">No file selected</span></label>
+                <div class="field-hint" id="upload-note">Only projects without a verified Linux release downloader need a manual upload. Pumpkin, Temper, Coral and FerrumC can be installed automatically on supported Linux architectures.</div>
+              </div>
+              <div class="form-section" id="java-options"><div class="section-kicker">03 / RUNTIME</div><div class="two-col"><label>Java executable<input id="create-java" value="java" placeholder="java"></label><label>Maximum heap (MiB)<input id="create-memory" type="number" min="512" max="131072" step="256" value="4096"></label></div>
+              </div>
+              <div class="form-section" id="eula-options"><div class="section-kicker">04 / REQUIRED AGREEMENT</div><label class="check-row"><input id="create-eula" type="checkbox" required><span>I have read and agree to the <a href="https://www.minecraft.net/eula" target="_blank" rel="noopener">Minecraft EULA</a>.</span></label></div>
+              <div class="form-section"><div class="section-kicker">05 / OPTIONAL AUTOMATION</div><label class="check-row"><input id="create-allocate" type="checkbox"><span><strong>Enable BlockHarbor Allocate</strong><small>Measure peak process memory and tune the next launch's -Xmx with a 512 MiB buffer.</small></span></label></div>
+              <button class="button primary wide" type="submit" id="create-submit">Create server <span>→</span></button><div id="create-result" class="form-result hidden"></div>
+            </form>
+            <aside class="side-stack">
+              <div class="panel info-panel"><div class="panel-icon">✦</div><h3>Why Paper?</h3><p>Paper is a popular performance-focused server with a large plugin ecosystem. Purpur adds further configuration. Modded servers should use the loader required by their mods.</p><a href="https://docs.papermc.io/paper/" target="_blank" rel="noopener">Paper documentation ↗</a></div>
+              <div class="panel info-panel"><div class="panel-icon purple">⌘</div><h3>Native Rust servers</h3><p>They do not need Java or JVM flags. Their features and world compatibility vary; use a test world and frequent backups before moving a production save.</p><a href="https://pumpkinmc.org/" target="_blank" rel="noopener">Pumpkin project ↗</a></div>
+              <div class="panel warning-panel"><strong>Release-safe by default</strong><p>Uploads are saved inside the new server directory. BlockHarbor does not delete existing worlds or enable public networking automatically.</p></div>
+            </aside>
+          </div>
+        </section>
+
+        <section class="page" id="view-console">
+          <div class="page-heading"><div><div class="eyebrow">LIVE OUTPUT</div><h1>Console</h1><p class="subtitle">View logs and send server commands.</p></div><select id="console-server" class="select-control"><option value="">Select a server</option></select></div>
+          <div class="panel console-panel"><div class="console-head"><div><span class="live-dot"></span><strong id="console-title">No server selected</strong></div><button class="text-button" id="clear-console">Clear view</button></div><pre id="console-output" class="console-output">Select a server to view its output.</pre><form id="command-form" class="command-row"><span class="command-prefix">›</span><input id="command-input" autocomplete="off" placeholder="Type a console command…" disabled><button class="button primary" id="send-command" disabled>Send</button></form></div>
+          <p class="hint">Commands run as server-console input. Treat this as an administrator-level control.</p>
+        </section>
+
+        <section class="page" id="view-bored">
+          <div class="page-heading"><div><div class="eyebrow">REMOTE ADMINISTRATION</div><h1>Bored2Join</h1><p class="subtitle">Manage players and the world from this panel. You do not need to join the server.</p></div><select id="bored-server" class="select-control"><option value="">Select a server</option></select></div>
+          <div class="bored-grid">
+            <div class="panel bored-panel"><div class="panel-title"><span class="panel-icon">♟</span><div><h2>Player controls</h2><p>Moderation and player actions through the server console.</p></div></div>
+              <label>Player name<input id="bored-player" placeholder="PlayerName" autocomplete="off"></label>
+              <div class="action-grid">
+                <button class="action-tile" data-player-action="whitelist add"><b>＋</b><span>Whitelist</span></button>
+                <button class="action-tile" data-player-action="whitelist remove"><b>−</b><span>Remove whitelist</span></button>
+                <button class="action-tile" data-player-action="op"><b>♛</b><span>Make operator</span></button>
+                <button class="action-tile" data-player-action="deop"><b>♙</b><span>Remove operator</span></button>
+                <button class="action-tile" data-player-action="kick"><b>↗</b><span>Kick player</span></button>
+                <button class="action-tile danger-tile" data-player-action="ban"><b>⊘</b><span>Ban player</span></button>
+                <button class="action-tile" data-player-action="pardon"><b>↶</b><span>Unban player</span></button>
+                <button class="action-tile" data-player-action="gamemode survival"><b>♟</b><span>Survival mode</span></button>
+                <button class="action-tile" data-player-action="gamemode creative"><b>✧</b><span>Creative mode</span></button>
+                <button class="action-tile" data-player-action="gamemode adventure"><b>◇</b><span>Adventure mode</span></button>
+                <button class="action-tile" data-player-action="gamemode spectator"><b>◉</b><span>Spectator mode</span></button>
+              </div>
+              <div class="inline-fields"><label>Reason / message<input id="bored-reason" placeholder="Optional reason"></label><button class="button secondary" id="bored-player-submit">Run action</button></div>
+              <button class="text-button" id="bored-list">Read online players ↗</button>
+            </div>
+            <div class="panel bored-panel"><div class="panel-title"><span class="panel-icon">☼</span><div><h2>World controls</h2><p>Quick actions that would normally require joining.</p></div></div>
+              <div class="action-grid world-actions"><button class="action-tile" data-world-command="time set day"><b>☀</b><span>Set daytime</span></button><button class="action-tile" data-world-command="time set night"><b>☾</b><span>Set night</span></button><button class="action-tile" data-world-command="weather clear"><b>☼</b><span>Clear weather</span></button><button class="action-tile" data-world-command="weather rain"><b>☂</b><span>Start rain</span></button><button class="action-tile" data-world-command="difficulty easy"><b>♡</b><span>Easy difficulty</span></button><button class="action-tile" data-world-command="difficulty normal"><b>◇</b><span>Normal difficulty</span></button><button class="action-tile" data-world-command="gamerule keepInventory true"><b>▣</b><span>Keep inventory on</span></button><button class="action-tile" data-world-command="gamerule keepInventory false"><b>▢</b><span>Keep inventory off</span></button><button class="action-tile" data-world-command="save-all flush"><b>▣</b><span>Save world now</span></button></div>
+              <label class="spaced-label">Announcement<input id="bored-announcement" placeholder="Message to everyone"></label><button class="button secondary" id="bored-announce">Send announcement</button>
+              <div class="bored-output" id="bored-output">Choose a server, then use an action. Results and command output appear here.</div>
+            </div>
+          </div>
+          <div class="hint-card">Bored2Join uses commands supported by the selected server software. Some commands or permission checks may differ between Vanilla, Paper, modded and native Rust implementations.</div>
+        </section>
+
+        <section class="page" id="view-mods">
+          <div class="page-heading"><div><div class="eyebrow">DISCOVERY & UPDATES</div><h1>Mods & plugins</h1><p class="subtitle">Search Modrinth, filter by loader and Minecraft version, then install directly.</p></div><select id="mods-server" class="select-control"><option value="">Select a server</option></select></div>
+          <div class="panel mod-search-panel"><div class="mod-toolbar"><div class="segmented"><button class="segment active" data-mod-kind="plugin">Plugins</button><button class="segment" data-mod-kind="mod">Mods</button></div><div class="mod-provider-tools"><select id="mods-provider" class="select-control"><option value="modrinth">Modrinth</option><option value="curseforge">CurseForge</option><option value="pumpkin" hidden>Pumpkin Market</option></select><button id="check-mod-updates" class="button secondary">Check updates</button></div></div>
+            <form id="mod-search-form" class="mod-filters"><input id="mod-query" placeholder="Search projects — e.g. LuckPerms, Lithium…" required><select id="mod-loader"><option value="paper">Paper</option><option value="purpur">Purpur</option><option value="spigot">Spigot</option><option value="fabric">Fabric</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="quilt">Quilt</option></select><input id="mod-game-version" placeholder="Auto from selected server" value=""><button class="button primary">Search ↗</button></form>
+            <div class="provider-row" id="mods-provider-row"><span class="provider-dot"></span><span>Searching <strong>Modrinth</strong> · Public catalog · version compatibility filters</span><a href="https://modrinth.com/" target="_blank" rel="noopener">Open Modrinth ↗</a></div>
+            <div id="mod-results" class="mod-results"><div class="empty-inline">Search for a plugin or mod to see compatible projects here.</div></div>
+            <div id="mod-updates" class="mod-updates hidden"></div>
+          </div>
+          <div class="hint-card">Only install projects you trust. BlockHarbor tracks packages installed through its browser and can check for newer files. CurseForge search requires your own API key in Settings. Restart the server after installs or updates.</div>
+        </section>
+
+        <section class="page" id="view-optimizer">
+          <div class="page-heading"><div><div class="eyebrow">PERFORMANCE TOOLKIT</div><h1>Server optimizer</h1><p class="subtitle">Tune common bottlenecks without applying risky tweaks blindly.</p></div><select id="opt-server" class="select-control"><option value="">Select a server</option></select></div>
+          <div class="optimizer-grid">
+            <div class="panel optimizer-panel"><div class="panel-title"><span class="panel-icon">◉</span><div><h2>BlockHarbor Allocate™</h2><p>Automatic memory sizing from observed peak process memory.</p></div><span class="tag tag-blue">Smart allocation</span></div>
+              <div class="allocate-equation"><span>Observed peak memory</span><b>＋</b><strong>512 MiB</strong><b>＝</b><strong>Next -Xmx</strong></div>
+              <p class="muted small-copy">BlockHarbor samples the server process while it runs. After it exits, the next launch's <code>-Xmx</code> is updated to peak RSS + 512 MiB, capped by a host-memory budget and the other registered servers' configured heaps. The running JVM cannot have its maximum heap changed live.</p>
+              <label class="switch-row"><span><strong>Enable automatic allocation</strong><small>Updates the next startup after each completed run.</small></span><input id="allocate-toggle" type="checkbox"><i></i></label>
+              <div class="hint-card compact">RSS is process memory, not exact Java heap occupancy. This is a practical estimate, not a promise that the heap should equal process RSS. Native Rust servers do not use JVM heap flags.</div>
+            </div>
+            <div class="panel optimizer-panel"><div class="panel-title"><span class="panel-icon purple">⌁</span><div><h2>Performance profile</h2><p>Apply common server.properties and JVM settings.</p></div></div>
+              <div class="profile-cards"><button class="profile-card" data-profile="balanced" data-view="8" data-sim="6"><strong>Balanced</strong><span>View 8 · Simulation 6</span><small>Good general starting point</small></button><button class="profile-card" data-profile="performance" data-view="6" data-sim="4"><strong>Performance</strong><span>View 6 · Simulation 4</span><small>Lower chunk and tick load</small></button><button class="profile-card" data-profile="vanilla" data-view="10" data-sim="8"><strong>Higher distance</strong><span>View 10 · Simulation 8</span><small>Prioritize player visibility</small></button></div>
+              <label class="check-row gc-check"><input id="opt-gc-flags" type="checkbox" checked><span><strong>Use conservative G1GC flags</strong><small>UseG1GC, ParallelRefProcEnabled, MaxGCPauseMillis=200 and DisableExplicitGC.</small></span></label>
+              <button id="apply-optimization" class="button primary wide">Apply selected profile</button><div id="opt-result" class="form-result hidden"></div>
+            </div>
+          </div>
+          <div class="panel diagnostics-panel"><div class="diagnostics-heading"><div><div class="eyebrow">AUTOMATED REVIEW</div><h2>Server health check</h2><p class="muted">Find configuration risks and practical performance opportunities before changing anything.</p></div><button id="run-diagnostics" class="button secondary" type="button">Run diagnostics ↗</button></div><div id="diagnostics-results" class="diagnostic-list"><div class="empty-inline">Choose a Java server and run a health check. Native servers receive a separate runtime review.</div></div></div>
+          <div class="panel diagnostics-panel performance-panel"><div class="diagnostics-heading"><div><div class="eyebrow">LIVE TELEMETRY</div><h2>Runtime performance</h2><p class="muted">Process and host CPU/RAM sampling, observed TPS/MSPT and lag warnings. Run the server's <code>tps</code> command to populate TPS.</p></div><button id="refresh-performance" class="button secondary" type="button">Refresh metrics ↻</button></div><div id="live-performance" class="performance-grid"><div class="metric-card"><small>Process CPU</small><strong>—</strong><span>Waiting for server</span></div><div class="metric-card"><small>Process RAM</small><strong>—</strong><span>Waiting for server</span></div><div class="metric-card"><small>TPS (1m)</small><strong>—</strong><span>Run /tps or tps</span></div><div class="metric-card"><small>MSPT</small><strong>—</strong><span>When reported by console</span></div></div></div>
+          <div class="panel optimization-guide"><h2>More optimization, without placebo tweaks</h2><div class="guide-grid"><article><strong>Measure first</strong><p>Use Spark to profile what is actually taking tick time. Paper bundles Spark on recent releases.</p><div class="quick-command-row"><button class="text-button" id="run-spark">Start 120-second Spark profile ↗</button><button class="text-button" id="run-spark-report">Generate Spark health report ↗</button></div></article><article><strong>Entity and chunk diagnostics</strong><p>Ask Paper for mob-cap and chunk information. Results are returned to the server console; exact command availability depends on the server build.</p><div class="quick-command-row"><button class="text-button" id="run-mobcaps">Paper mobcaps ↗</button><button class="text-button" id="run-chunkinfo">Paper chunkinfo ↗</button></div></article><article><strong>Keep chunks sensible</strong><p>View distance and simulation distance multiply chunk work. Lowering them can improve performance but changes gameplay.</p></article><article><strong>Control entity load</strong><p>Use Paper's world settings for activation ranges, tracking ranges and inactive entities. Treat aggressive reductions as gameplay changes.</p><a href="https://docs.papermc.io/paper/" target="_blank" rel="noopener">Paper configuration docs ↗</a></article><article><strong>Choose the right software</strong><p>Paper/Purpur suit plugin servers; Fabric/Forge/NeoForge suit mods. Native implementations can reduce JVM overhead but may not match feature parity.</p></article></div></div>
+        </section>
+
+        <section class="page" id="view-doctor">
+          <div class="page-heading"><div><div class="eyebrow">SYSTEM HEALTH & TROUBLESHOOTING</div><h1>BlockHarbor Doctor</h1><p class="subtitle">Run a read-only health check across the panel, host and every registered Minecraft server.</p></div><button id="run-doctor" class="button primary">Run full diagnosis ↻</button></div>
+          <div class="doctor-summary" id="doctor-summary"><article class="doctor-stat"><small>Healthy</small><strong>—</strong></article><article class="doctor-stat"><small>Warnings</small><strong>—</strong></article><article class="doctor-stat"><small>Critical</small><strong>—</strong></article><article class="doctor-stat"><small>Servers scanned</small><strong>—</strong></article></div>
+          <div class="panel diagnostics-panel"><div class="diagnostics-heading"><div><div class="eyebrow">PANEL & HOST</div><h2>System checks</h2><p class="muted">Permissions, storage, exposure, memory headroom and backup hygiene.</p></div><span id="doctor-status" class="tag tag-blue">Not scanned</span></div><div id="doctor-panel-results" class="diagnostic-list"><div class="empty-inline">Run a diagnosis to inspect this BlockHarbor installation.</div></div></div>
+          <div class="panel diagnostics-panel"><div class="diagnostics-heading"><div><div class="eyebrow">SERVER-BY-SERVER</div><h2>Minecraft checks</h2><p class="muted">Java compatibility, launch files, EULA, heap configuration, TPS and common performance risks.</p></div></div><div id="doctor-server-results" class="doctor-server-list"><div class="empty-inline">Server reports will appear here after the scan.</div></div></div>
+          <div class="hint-card">Doctor is advisory and read-only. It never edits server.properties, changes JVM flags, deletes files or restarts a server. Review recommendations and create a backup before applying changes.</div>
+        </section>
+
+        <section class="page" id="view-updates">
+          <div class="page-heading"><div><div class="eyebrow">VERSIONS & MAINTENANCE</div><h1>Update center</h1><p class="subtitle">Check server software, tracked mods/plugins and BlockHarbor itself. Server updates create a backup automatically.</p></div><button id="check-all-updates" class="button primary">Check for updates ↻</button></div>
+          <div class="panel update-panel"><div class="section-heading"><div><h2>BlockHarbor</h2><p class="muted">Panel releases are downloaded from the project's private GitHub repository.</p></div><span id="app-update-status" class="tag tag-blue">Not checked</span></div><div id="app-update-details" class="empty-inline">Check for updates to see whether a new BlockHarbor build is available.</div><div id="app-update-stage-area" class="hidden"><button id="stage-app-update" class="button secondary">Download and stage update</button><pre id="app-update-command" class="audit-output hidden"></pre></div><div class="field-hint">For private-repository updates, configure BLOCKHARBOR_GITHUB_TOKEN on the BlockHarbor service with read access to releases. Staging never replaces a running executable.</div></div>
+          <div class="panel update-panel"><div class="section-heading"><div><h2>Server software</h2><p class="muted">Update Paper, Purpur, Folia, Fabric and supported native Rust server binaries.</p></div></div><div id="server-update-list" class="mod-updates"><div class="empty-inline">Check for updates to scan your registered servers.</div></div></div>
+          <div class="panel update-panel"><div class="section-heading"><div><h2>Mods and plugins</h2><p class="muted">Package updates are checked per server in Mods & plugins. Only packages installed through BlockHarbor are tracked.</p></div><button class="button secondary" data-goto="mods">Open mod updater →</button></div></div>
+          <div class="hint-card">Stop a server before updating its software. BlockHarbor creates a pre-update backup, but you should still verify that the new build is compatible with your plugins, mods and world.</div>
+        </section>
+
+        <section class="page" id="view-files">
+          <div class="page-heading"><div><div class="eyebrow">SERVER STORAGE</div><h1>File manager</h1><p class="subtitle">Browse server files and edit small text configuration files.</p></div><select id="files-server" class="select-control"><option value="">Select a server</option></select></div>
+          <div class="panel file-panel"><div class="file-toolbar"><div><span class="file-symbol">⌂</span><span id="file-breadcrumb">/</span></div><button class="button secondary small" id="file-refresh">Refresh</button></div><div class="file-layout"><div id="file-list" class="file-list"><div class="empty-inline">Choose a server to browse its files.</div></div><div class="editor-pane"><div class="editor-head"><span id="editor-name">No file selected</span><button class="button primary small" id="save-file" disabled>Save changes</button></div><textarea id="file-editor" spellcheck="false" placeholder="Choose a text file from the list to edit it…" disabled></textarea><div class="editor-foot" id="editor-status">Text files up to 1 MiB</div></div></div></div>
+        </section>
+
+        <section class="page" id="view-backups">
+          <div class="page-heading"><div><div class="eyebrow">DATA SAFETY</div><h1>Backups</h1><p class="subtitle">Create compressed archives before updates and experiments.</p></div></div>
+          <div class="backup-intro"><span class="backup-symbol">◷</span><span><strong>On-demand backups</strong><small>Archives are stored under the BlockHarbor data directory.</small></span></div>
+          <div id="backup-servers" class="backup-list"></div>
+          <div class="hint-card">When a server is online, BlockHarbor sends <code>save-all</code> before creating an archive. Stop the server for the cleanest snapshot. Scheduled backup retention is planned for a future release.</div>
+        </section>
+
+        <section class="page" id="view-migration">
+          <div class="page-heading"><div><div class="eyebrow">MOVE YOUR SERVER</div><h1>Import & migrate</h1><p class="subtitle">Copy an existing server folder into BlockHarbor while preserving the source.</p></div></div>
+          <div class="migration-layout"><form id="import-form" class="panel form-panel"><div class="panel-title"><span class="panel-icon">⇄</span><div><h2>Import a server folder</h2><p>For Crafty and other existing Linux server directories.</p></div></div>
+            <label>Server name<input id="import-name" maxlength="48" required placeholder="Survival server"></label>
+            <label>Existing server folder<input id="import-source" required placeholder="/path/to/your/server"><span class="field-hint">Choose the server root containing server.properties and/or a top-level server JAR.</span></label>
+            <label>Java executable<input id="import-java" required value="java"></label>
+            <label>Startup arguments <span class="optional">one argument per line</span><textarea id="import-args" class="args-input" required>-Xms512M
+-Xmx4G
+-jar
+server.jar
+nogui</textarea><span class="field-hint">No shell is used. Keep the original folder until the copy has been tested.</span></label>
+            <button class="button primary wide" type="submit" id="import-submit">Copy server into BlockHarbor →</button><div id="import-result" class="form-result hidden"></div>
+          </form><aside class="panel info-panel"><div class="panel-icon">◈</div><h3>Non-destructive import</h3><p>Worlds, plugins, mods, datapacks, configs and player data are copied to a new directory. Symlinks are skipped to avoid copying files outside the selected server root.</p><p>For a Crafty installation, stop the server first and select the inner server directory—not just the Crafty parent directory.</p><div class="warning-panel inner-warning"><strong>Keep a rollback path</strong><p>Do not remove Crafty or the original world until the imported copy has started and you have verified a fresh backup.</p></div></aside></div>
+        </section>
+
+        <section class="page" id="view-settings">
+          <div class="page-heading"><div><div class="eyebrow">PREFERENCES</div><h1>Settings</h1><p class="subtitle">Personalize the panel's appearance on this browser.</p></div></div>
+          <div class="panel settings-panel"><h2>Appearance</h2><p class="muted">Choose a theme. This preference is stored in your browser, not in server data.</p><div class="theme-choices inline-themes"><button class="theme-choice" data-theme-choice="catppuccin"><span class="theme-preview mocha"><i></i><i></i><i></i></span><strong>Catppuccin Mocha</strong><small>Soft dark surfaces · blue accent</small></button><button class="theme-choice" data-theme-choice="nord"><span class="theme-preview nord"><i></i><i></i><i></i></span><strong>Nord</strong><small>Cool arctic colors</small></button><button class="theme-choice" data-theme-choice="dark"><span class="theme-preview dark"><i></i><i></i><i></i></span><strong>Plain dark</strong><small>Neutral graphite</small></button></div></div>
+          <div class="panel settings-panel"><h2>Integrations</h2><p class="muted">API credentials are stored on the BlockHarbor host, not in browser storage.</p><form id="curseforge-key-form" class="inline-fields"><label>CurseForge API key<input id="curseforge-api-key" type="password" autocomplete="off" placeholder="Paste your personal API key"></label><button class="button secondary" type="submit">Save key</button></form><div id="curseforge-key-status" class="field-hint">Checking integration status…</div></div>
+          <div class="panel settings-panel hidden" id="audit-panel"><div class="section-heading"><div><h2>Audit log</h2><p class="muted">Recent account and server-management actions. Command contents are not recorded.</p></div><button class="button secondary small" id="load-audit" type="button">Refresh log</button></div><pre class="audit-output" id="audit-output">Loading recent events…</pre></div>
+          <div class="panel settings-panel"><h2>Account security</h2><p class="muted">Change your password. Passwords are stored as Argon2id hashes.</p><form id="password-form" class="inline-fields"><label>Current password<input id="password-current" type="password" autocomplete="current-password" required></label><label>New password<input id="password-new" type="password" minlength="12" autocomplete="new-password" required></label><button class="button secondary" type="submit">Change password</button></form><div id="password-result" class="field-hint"></div></div>
+          <div class="panel settings-panel hidden" id="user-management"><h2>User accounts</h2><p class="muted">Add members who can manage servers. Only administrators can manage accounts and provider credentials.</p><form id="user-create-form" class="inline-fields"><label>Username<input id="new-username" required minlength="3" maxlength="32" pattern="[A-Za-z0-9._-]+"></label><label>Temporary password<input id="new-user-password" type="password" required minlength="12" autocomplete="new-password"></label><label>Role<select id="new-user-role"><option value="member">Member</option><option value="admin">Administrator</option></select></label><button class="button secondary" type="submit">Create user</button></form><div id="user-list" class="user-list"></div></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <div id="login-screen" class="overlay hidden"><div class="dialog login-dialog"><div class="brand-mark login-mark">B</div><div class="eyebrow">BLOCKHARBOR ACCESS</div><h1 id="login-title">Welcome back.</h1><p class="muted" id="login-description">Sign in with your BlockHarbor account.</p><form id="login-form"><label>Username<input id="auth-username" autocomplete="username" required minlength="3" maxlength="32"></label><label>Password<input id="auth-password" type="password" autocomplete="current-password" required minlength="12"></label><button id="auth-submit" class="button primary wide">Sign in →</button><div id="login-error" class="form-error"></div></form></div></div>
+
+  <div id="theme-onboarding" class="overlay hidden"><div class="dialog theme-dialog"><div class="eyebrow">APPEARANCE SETUP</div><h1>Pick your look.</h1><p class="muted">Choose a theme for BlockHarbor. You can change it later in Settings.</p><div class="theme-choices"><button class="theme-choice" data-theme-choice="catppuccin"><span class="theme-preview mocha"><i></i><i></i><i></i></span><strong>Catppuccin Mocha</strong><small>Soft dark surfaces · blue accent</small></button><button class="theme-choice" data-theme-choice="nord"><span class="theme-preview nord"><i></i><i></i><i></i></span><strong>Nord</strong><small>Cool arctic colors</small></button><button class="theme-choice" data-theme-choice="dark"><span class="theme-preview dark"><i></i><i></i><i></i></span><strong>Plain dark</strong><small>Neutral graphite</small></button></div><button id="theme-continue" class="button primary wide" disabled>Continue</button></div></div>
+  <div id="toast" class="toast"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

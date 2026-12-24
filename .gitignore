@@ -1,0 +1,5 @@
+/target/
+/bh-data/
+/.blockharbor-data/
+.env
+*.log
