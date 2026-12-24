@@ -2522,7 +2522,7 @@ fn extract_native_binary(archive_bytes: &[u8], binary_name: &str) -> Result<Vec<
     let mut archive = tar::Archive::new(decoder);
     let entries = archive.entries().map_err(ApiError::internal)?;
     for entry in entries {
-        let mut entry = entry.map_err(ApiError::internal)?;
+        let entry = entry.map_err(ApiError::internal)?;
         let path = entry.path().map_err(ApiError::internal)?.into_owned();
         if !entry.header().entry_type().is_file() {
             continue;
@@ -5074,7 +5074,7 @@ async fn stage_blockharbor_update(
         &state,
         "blockharbor_update_staged",
         &session.username,
-        version,
+        &version,
     );
     let staged_text = staged.to_string_lossy().to_string();
     let current_text = current_exe.to_string_lossy().to_string();
