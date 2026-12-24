@@ -13,7 +13,7 @@ A self-hosted Minecraft server control panel written in Rust. BlockHarbor runs s
 - Start, graceful stop, restart, process status, uptime and live stdout/stderr console.
 - Bored2Join tools for common player moderation, permissions and world commands without joining the game.
 - Scoped file browser/editor for UTF-8 text files up to 1 MiB.
-- On-demand `.tar.gz` backups, backup inventory and streamed backup downloads.
+- On-demand `.tar.gz` backups (the server must be stopped for a consistent archive), backup inventory and streamed backup downloads.
 - Copy-based Crafty/other-folder import; source files are not deleted or modified.
 
 ### Version-aware server creation
