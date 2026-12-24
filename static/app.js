@@ -761,8 +761,7 @@ async function ensureMonacoEditor() {
       tabSize: 2, insertSpaces: true, wordWrap: editorWordWrap ? 'on' : 'off',
       scrollBeyondLastLine: false, smoothScrolling: true,
       bracketPairColorization: { enabled: true }, guides: { indentation: true, bracketPairs: true },
-      renderWhitespace: 'selection', padding: { top: 12, bottom: 12 },
-      automaticLayout: true, glyphMargin: false
+      renderWhitespace: 'selection', padding: { top: 12, bottom: 12 }, glyphMargin: false
     });
     $('#monaco-host').classList.remove('hidden');
     $('#file-editor').classList.add('hidden');
