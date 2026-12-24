@@ -707,7 +707,8 @@ async fn auth_login(
     {
         let mut attempts = state.login_attempts.lock().await;
         attempts.retain(|_, (_, started)| started.elapsed() < Duration::from_secs(300));
-        if attempts.len() >= 4096 && !attempts.contains_key(&key)
+        if attempts.len() >= 4096
+            && !attempts.contains_key(&key)
             && let Some(oldest_key) = attempts
                 .iter()
                 .min_by_key(|(_, (_, started))| *started)
@@ -1776,7 +1777,16 @@ async fn launch_for_id(state: &AppState, id: &str) -> std::result::Result<u32, A
     // Do not leak panel credentials or configuration into server/plugin
     // processes. Preserve only the small set of conventional runtime vars.
     cmd.env_clear();
-    for key in ["PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TZ", "TMPDIR", "JAVA_HOME"] {
+    for key in [
+        "PATH",
+        "HOME",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "TZ",
+        "TMPDIR",
+        "JAVA_HOME",
+    ] {
         if let Some(value) = env::var_os(key) {
             cmd.env(key, value);
         }
