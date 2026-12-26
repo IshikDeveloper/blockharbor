@@ -282,6 +282,12 @@ struct SaveFileRequest {
 }
 
 #[derive(Deserialize)]
+struct RenameFileRequest {
+    path: String,
+    new_name: String,
+}
+
+#[derive(Deserialize)]
 struct AllocateRequest {
     enabled: bool,
 }
@@ -399,6 +405,16 @@ async fn main() -> Result<()> {
     };
     persist_config(&state, state.config.read().await.clone()).await?;
 
+    // Restore every registered server when BlockHarbor starts. A failed server
+    // launch is logged without preventing the panel itself from becoming available.
+    let startup_servers = state.config.read().await.servers.clone();
+    for server in startup_servers {
+        match launch_for_id(&state, &server.id).await {
+            Ok(pid) => info!(server = %server.name, %pid, "Auto-started server"),
+            Err(error) => warn!(server = %server.name, %error, "Could not auto-start server"),
+        }
+    }
+
     let auth = Router::new()
         .route("/status", get(auth_status))
         .route("/setup", post(auth_setup))
@@ -472,6 +488,9 @@ async fn main() -> Result<()> {
         .route("/servers/{id}/command", post(send_command))
         .route("/servers/{id}/logs", get(get_logs))
         .route("/servers/{id}/files", get(list_files))
+        .route("/servers/{id}/files/upload", post(upload_file).layer(axum::extract::DefaultBodyLimit::max(512 * 1024 * 1024)))
+        .route("/servers/{id}/files/rename", post(rename_file))
+        .route("/servers/{id}/file/download", get(download_file))
         .route("/servers/{id}/file", get(read_file).put(save_file))
         .route("/servers/{id}/backup", post(create_backup))
         .route("/servers/{id}/backups", get(list_backups))
@@ -5496,6 +5515,145 @@ async fn list_files(
         })
     });
     Ok(Json(json!({"path":rel,"entries":entries})))
+}
+
+async fn upload_file(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Extension(session): Extension<Session>,
+    mut multipart: Multipart,
+) -> ApiResult {
+    let mut directory = String::new();
+    let mut uploaded: Option<(String, Vec<u8>)> = None;
+    while let Some(field) = multipart.next_field().await.map_err(ApiError::internal)? {
+        match field.name().unwrap_or_default() {
+            "directory" => {
+                directory = field.text().await.map_err(ApiError::internal)?;
+            }
+            "file" => {
+                let filename = field.file_name().unwrap_or_default().to_string();
+                let bytes = field.bytes().await.map_err(ApiError::internal)?.to_vec();
+                uploaded = Some((filename, bytes));
+            }
+            _ => {}
+        }
+    }
+    let (filename, bytes) = uploaded
+        .ok_or_else(|| ApiError::bad_request("Choose a file to upload."))?;
+    let name_path = Path::new(&filename);
+    if filename.is_empty()
+        || filename.len() > 255
+        || name_path.components().count() != 1
+        || !matches!(name_path.components().next(), Some(Component::Normal(_)))
+        || filename.contains(['/', '\\\\', '\\0'])
+    {
+        return Err(ApiError::bad_request("Invalid upload filename."));
+    }
+    let def = get_definition(&state, &id).await?;
+    let root = fs::canonicalize(def.workdir).map_err(ApiError::internal)?;
+    let dir = safe_existing_path(&root, &directory)
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+    if !dir.is_dir() {
+        return Err(ApiError::bad_request("Upload destination is not a directory."));
+    }
+    let target = dir.join(&filename);
+    let write_result = (|| -> Result<()> {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&target)?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&target);
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            return Err(ApiError::conflict("A file with that name already exists."));
+        }
+        return Err(ApiError::internal(error));
+    }
+    audit_event(&state, "server_file_uploaded", &session.username, &format!("server={id}; path={directory}/{filename}"));
+    Ok(Json(json!({"ok":true,"name":filename,"size":bytes.len()})))
+}
+
+async fn download_file(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Query(query): Query<FileQuery>,
+) -> Response {
+    let result = async {
+        let def = get_definition(&state, &id).await?;
+        let root = fs::canonicalize(def.workdir).map_err(ApiError::internal)?;
+        let rel = query.path.ok_or_else(|| ApiError::bad_request("File path is required"))?;
+        let rel_path = PathBuf::from(&rel);
+        validate_relative(&rel_path).map_err(|e| ApiError::bad_request(e.to_string()))?;
+        let unresolved = root.join(&rel_path);
+        let meta = fs::symlink_metadata(&unresolved).map_err(ApiError::internal)?;
+        if meta.file_type().is_symlink() || !meta.is_file() {
+            return Err(ApiError::bad_request("Only regular, non-symbolic-link files can be downloaded."));
+        }
+        let path = safe_existing_path(&root, &rel).map_err(|e| ApiError::bad_request(e.to_string()))?;
+        let meta = fs::metadata(&path).map_err(ApiError::internal)?;
+        if meta.len() > 512 * 1024 * 1024 {
+            return Err(ApiError::bad_request("File exceeds the 512 MiB download limit."));
+        }
+        let bytes = fs::read(&path).map_err(ApiError::internal)?;
+        let filename = path.file_name().and_then(|v| v.to_str()).unwrap_or("download");
+        let safe_name: String = filename.chars()
+            .map(|ch| if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-' | ' ') { ch } else { '_' })
+            .collect();
+        let disposition = format!("attachment; filename=\\"{}\\"", safe_name.replace('"', "_"));
+        Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .header(header::CONTENT_DISPOSITION, disposition)
+            .body(Body::from(bytes))
+            .map_err(ApiError::internal)
+    }.await;
+    match result {
+        Ok(response) => response,
+        Err(error) => error.into_response(),
+    }
+}
+
+async fn rename_file(
+    State(state): State<AppState>,
+    AxumPath(id): AxumPath<String>,
+    Extension(session): Extension<Session>,
+    Json(body): Json<RenameFileRequest>,
+) -> ApiResult {
+    let old_rel = PathBuf::from(&body.path);
+    validate_relative(&old_rel).map_err(|e| ApiError::bad_request(e.to_string()))?;
+    let new_name = body.new_name.trim();
+    let new_component = Path::new(new_name);
+    if new_name.is_empty()
+        || new_name.len() > 255
+        || new_component.components().count() != 1
+        || !matches!(new_component.components().next(), Some(Component::Normal(_)))
+        || new_name.contains(['/', '\\\\', '\\0'])
+    {
+        return Err(ApiError::bad_request("Enter a valid new filename."));
+    }
+    let def = get_definition(&state, &id).await?;
+    let root = fs::canonicalize(def.workdir).map_err(ApiError::internal)?;
+    let unresolved = root.join(&old_rel);
+    let meta = fs::symlink_metadata(&unresolved).map_err(ApiError::internal)?;
+    if meta.file_type().is_symlink() {
+        return Err(ApiError::bad_request("Symbolic links cannot be renamed through BlockHarbor."));
+    }
+    let source = safe_existing_path(&root, &body.path)
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+    if !source.is_file() && !source.is_dir() {
+        return Err(ApiError::bad_request("Only regular files and directories can be renamed."));
+    }
+    let parent_rel = old_rel.parent().unwrap_or(Path::new(""));
+    let parent = safe_existing_path(&root, &parent_rel.to_string_lossy())
+        .map_err(|e| ApiError::bad_request(e.to_string()))?;
+    let destination = parent.join(new_name);
+    if destination.exists() || fs::symlink_metadata(&destination).is_ok() {
+        return Err(ApiError::conflict("An item with that name already exists."));
+    }
+    fs::rename(&source, &destination).map_err(ApiError::internal)?;
+    audit_event(&state, "server_file_renamed", &session.username, &format!("server={id}; from={}; to={new_name}", body.path));
+    Ok(Json(json!({"ok":true,"name":new_name})))
 }
 
 async fn read_file(
