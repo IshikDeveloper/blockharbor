@@ -798,22 +798,93 @@ $('#files-server').addEventListener('change', event => {
   loadFiles();
 });
 $('#file-refresh').addEventListener('click', loadFiles);
+$('#file-upload').addEventListener('click', () => {
+  if (!selectedFiles) return toast('Select a server first.', true);
+  $('#file-upload-input').click();
+});
+$('#file-upload-input').addEventListener('change', async event => {
+  const files = Array.from(event.target.files || []);
+  if (!files.length || !selectedFiles) return;
+  const button = $('#file-upload');
+  button.disabled = true;
+  button.textContent = 'Uploading…';
+  try {
+    for (const file of files) {
+      const form = new FormData();
+      form.append('directory', currentDir);
+      form.append('file', file, file.name);
+      await api('/servers/' + encodeURIComponent(selectedFiles) + '/files/upload', {method:'POST', body:form});
+    }
+    toast(files.length === 1 ? 'File uploaded' : files.length + ' files uploaded');
+    await loadFiles();
+  } catch (error) {
+    toast(error.message, true);
+    await loadFiles();
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Upload files';
+    event.target.value = '';
+  }
+});
+$('#file-refresh').addEventListener('click', loadFiles);
+
+async function downloadServerFile(path) {
+  const headers = new Headers({'X-Requested-With':'BlockHarbor'});
+  if (csrfToken) headers.set('X-CSRF-Token', csrfToken);
+  const response = await fetch('/api/servers/' + encodeURIComponent(selectedFiles) + '/file/download?path=' + encodeURIComponent(path), {headers, credentials:'same-origin'});
+  if (!response.ok) {
+    let message = 'Download failed (' + response.status + ')';
+    try { const data = await response.json(); message = data.error || message; } catch (_) {}
+    throw new Error(message);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = path.split('/').pop() || 'download';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 async function loadFiles() {
   if (!selectedFiles) return;
   try {
     const data = await api('/servers/' + encodeURIComponent(selectedFiles) + '/files?path=' + encodeURIComponent(currentDir));
     $('#file-breadcrumb').textContent = '/' + currentDir;
     const rows = [];
-    if (currentDir) rows.push('<button class="file-row" data-file-up><span class="file-type">↰</span> .. <small>Parent</small></button>');
+    if (currentDir) rows.push('<button class="file-row file-parent" data-file-up><span class="file-type">↰</span> .. <small>Parent</small></button>');
     for (const entry of data.entries) {
       const dir = entry.kind === 'directory';
-      rows.push('<button class="file-row" data-file-name="' + esc(entry.name) + '" data-file-kind="' + (dir ? 'directory' : 'file') + '"><span class="file-type">' + (dir ? '▰' : '▤') + '</span>' + esc(entry.name) + '<small>' + (dir ? 'Folder' : fmtBytes(entry.size)) + '</small></button>');
+      const path = currentDir ? currentDir + '/' + entry.name : entry.name;
+      rows.push('<div class="file-entry"><button class="file-row" data-file-name="' + esc(entry.name) + '" data-file-kind="' + (dir ? 'directory' : 'file') + '"><span class="file-type">' + (dir ? '▰' : '▤') + '</span><span class="file-entry-name">' + esc(entry.name) + '</span><small>' + (dir ? 'Folder' : fmtBytes(entry.size)) + '</small></button><span class="file-actions">' + (dir ? '' : '<button class="file-action" data-file-download="' + esc(entry.name) + '" title="Download" aria-label="Download ' + esc(entry.name) + '">↓</button>') + '<button class="file-action" data-file-rename="' + esc(entry.name) + '" title="Rename" aria-label="Rename ' + esc(entry.name) + '">Rename</button></span></div>');
     }
     $('#file-list').innerHTML = rows.join('') || '<div class="empty-inline">This folder is empty.</div>';
   } catch (error) { $('#file-list').textContent = error.message; }
 }
 
 $('#file-list').addEventListener('click', async event => {
+  const downloadButton = event.target.closest('[data-file-download]');
+  if (downloadButton) {
+    const path = currentDir ? currentDir + '/' + downloadButton.dataset.fileDownload : downloadButton.dataset.fileDownload;
+    try { await downloadServerFile(path); } catch (error) { toast(error.message, true); }
+    return;
+  }
+  const renameButton = event.target.closest('[data-file-rename]');
+  if (renameButton) {
+    const oldName = renameButton.dataset.fileRename;
+    const nextName = prompt('Rename "' + oldName + '" to:', oldName);
+    if (nextName == null || !nextName.trim() || nextName.trim() === oldName) return;
+    const path = currentDir ? currentDir + '/' + oldName : oldName;
+    try {
+      await api('/servers/' + encodeURIComponent(selectedFiles) + '/files/rename', {method:'POST', body:JSON.stringify({path, new_name:nextName.trim()})});
+      if (currentFile === path) clearFileEditor();
+      toast('Renamed successfully');
+      await loadFiles();
+    } catch (error) { toast(error.message, true); }
+    return;
+  }
   const row = event.target.closest('[data-file-name], [data-file-up]');
   if (!row) return;
   if (row.hasAttribute('data-file-up')) {
