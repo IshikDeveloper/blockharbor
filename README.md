@@ -2,7 +2,7 @@
 
 A self-hosted Minecraft server control panel written in Rust. BlockHarbor runs server processes directly on Linux; it does not require Docker or Kubernetes. This release is designed for **one Linux machine**. It does not include remote nodes or per-server cgroup resource quotas.
 
-**Version: 1.2.1 — single-machine feature release candidate.** This release adds version-aware server installation for popular Java server software, Modrinth and CurseForge integrations, local user accounts, stronger browser-session protections, audit events, live performance telemetry and a cross-distro service installer. This release adds BlockHarbor Doctor, detailed Java/EULA/startup diagnostics, and a backup inventory with streamed downloads. Authentication is implemented with Axum 0.8 stateful extractor middleware rather than async Request middleware. This source package still requires a full Rust build/test run and deployment security review before it should be treated as production-ready. Back up worlds and test with disposable servers first.
+**Version: 1.2.2 — single-machine feature release candidate.** This release adds version-aware server installation for popular Java server software, Modrinth and CurseForge integrations, local user accounts, stronger browser-session protections, audit events, live performance telemetry and a cross-distro service installer. This release adds BlockHarbor Doctor, detailed Java/EULA/startup diagnostics, and a backup inventory with streamed downloads. Authentication is implemented with Axum 0.8 stateful extractor middleware rather than async Request middleware. This source package still requires a full Rust build/test run and deployment security review before it should be treated as production-ready. Back up worlds and test with disposable servers first.
 
 ## Features
 
@@ -122,7 +122,7 @@ For PaperMC metadata requests, set `PANEL_CONTACT` in `/etc/blockharbor/panel.en
 - The system service runs under a dedicated unprivileged account with service-level filesystem/kernel hardening under systemd. Server processes are children of that service account; this is **not per-server OS sandboxing**. Treat downloaded plugins, mods and server binaries as executable code from third parties.
 - All panel accounts currently share access to the one-machine server workspace. Account roles gate administrator settings, user management and provider credentials; they are not per-server tenancy/ownership.
 - The CurseForge API key is owner-readable but not encrypted at rest. Protect the host and backups.
-- This 1.2.1 source release has not yet been independently security-audited or compiled in the packaging environment. Do not expose it directly to the public Internet. Before production use, run `cargo check`, `cargo test`, `cargo clippy`, audit dependencies, test all supported init systems, validate backup restore procedures and complete a threat-model/security review.
+- This 1.2.2 source release has not yet been independently security-audited or compiled in the packaging environment. Do not expose it directly to the public Internet. Before production use, run `cargo check`, `cargo test`, `cargo clippy`, audit dependencies, test all supported init systems, validate backup restore procedures and complete a threat-model/security review.
 
 ## Crafty migration
 
@@ -171,7 +171,7 @@ The importer copies server data. It does not transfer Crafty accounts, schedules
 
 ### Update workflow
 
-Create a version tag such as `v1.2.1` and push it. `.github/workflows/release.yml` builds Linux x86_64 and aarch64 archives and publishes a GitHub Release. The workflow does not publish automatically from ordinary branch pushes.
+Create a version tag such as `v1.2.2` and push it. `.github/workflows/release.yml` builds Linux x86_64 and aarch64 archives and publishes a GitHub Release. The workflow does not publish automatically from ordinary branch pushes.
 
 ### Important native-server notes
 
@@ -183,7 +183,7 @@ Create a version tag such as `v1.2.1` and push it. `.github/workflows/release.ym
 
 ### GitHub Actions permissions
 
-The repository now contains a CI workflow for pushes and pull requests, plus a tag-triggered release workflow. The release workflow publishes `blockharbor-linux-x86_64.tar.gz` and `blockharbor-linux-aarch64.tar.gz` (each with a `.sha256` sidecar). Create and push a tag such as `v1.2.1` after the source is present on `main`; do not tag this development package until CI passes.
+The repository now contains a CI workflow for pushes and pull requests, plus a tag-triggered release workflow. The release workflow publishes `blockharbor-linux-x86_64.tar.gz` and `blockharbor-linux-aarch64.tar.gz` (each with a `.sha256` sidecar). Create and push a tag such as `v1.2.2` after the source is present on `main`; do not tag this development package until CI passes.
 
 
 - **Soulshale** currently uses the upstream beta release for Minecraft 26.4.1. BlockHarbor deliberately skips the `dev-*` nightly builds and downloads the platform-specific native executable with its published SHA-256 digest.
