@@ -411,7 +411,7 @@ async fn main() -> Result<()> {
     for server in startup_servers {
         match launch_for_id(&state, &server.id).await {
             Ok(pid) => info!(server = %server.name, %pid, "Auto-started server"),
-            Err(error) => warn!(server = %server.name, %error, "Could not auto-start server"),
+            Err(error) => warn!(server = %server.name, reason = %error.1, "Could not auto-start server"),
         }
     }
 
