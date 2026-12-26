@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- Fixed the dashboard reporting an outdated application version: the release package version is now set to `1.2.1`, which is embedded into the binary at compile time and returned by the dashboard API.
+- Added a release-workflow guard that fails when the pushed version tag does not match `Cargo.toml`, preventing mislabeled binaries from being published.
+
+
 ## 1.1.0 (development)
 
 - Added Pumpkin Market search, WASM plugin installation, install tracking and update checks for Pumpkin servers.
