@@ -5526,7 +5526,8 @@ async fn upload_file(
     let mut directory = String::new();
     let mut uploaded: Option<(String, Vec<u8>)> = None;
     while let Some(field) = multipart.next_field().await.map_err(ApiError::internal)? {
-        match field.name().unwrap_or_default() {
+        let field_name = field.name().unwrap_or_default().to_string();
+        match field_name.as_str() {
             "directory" => {
                 directory = field.text().await.map_err(ApiError::internal)?;
             }
