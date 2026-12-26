@@ -5545,7 +5545,7 @@ async fn upload_file(
         || filename.len() > 255
         || name_path.components().count() != 1
         || !matches!(name_path.components().next(), Some(Component::Normal(_)))
-        || filename.contains(['/', '\\\\', '\\0'])
+        || filename.chars().any(|ch| matches!(ch, '/' | '\\' | '\0'))
     {
         return Err(ApiError::bad_request("Invalid upload filename."));
     }
@@ -5557,17 +5557,16 @@ async fn upload_file(
         return Err(ApiError::bad_request("Upload destination is not a directory."));
     }
     let target = dir.join(&filename);
-    let write_result = (|| -> Result<()> {
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&target)?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-        Ok(())
-    })();
-    if let Err(error) = write_result {
-        let _ = fs::remove_file(&target);
-        if error.kind() == std::io::ErrorKind::AlreadyExists {
+    let mut file = match fs::OpenOptions::new().write(true).create_new(true).open(&target) {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
             return Err(ApiError::conflict("A file with that name already exists."));
         }
+        Err(error) => return Err(ApiError::internal(error)),
+    };
+    if let Err(error) = file.write_all(&bytes).and_then(|_| file.sync_all()) {
+        drop(file);
+        let _ = fs::remove_file(&target);
         return Err(ApiError::internal(error));
     }
     audit_event(&state, "server_file_uploaded", &session.username, &format!("server={id}; path={directory}/{filename}"));
@@ -5628,7 +5627,7 @@ async fn rename_file(
         || new_name.len() > 255
         || new_component.components().count() != 1
         || !matches!(new_component.components().next(), Some(Component::Normal(_)))
-        || new_name.contains(['/', '\\\\', '\\0'])
+        || new_name.chars().any(|ch| matches!(ch, '/' | '\\' | '\0'))
     {
         return Err(ApiError::bad_request("Enter a valid new filename."));
     }
