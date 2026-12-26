@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.2
+
+- Automatically starts every registered server when BlockHarbor launches; individual launch failures are logged without preventing the panel from starting.
+- Expanded the server file manager with multi-file uploads (up to 512 MiB per file), binary downloads, and file/folder renaming.
+- File operations reject path traversal and symbolic-link targets, avoid overwriting existing uploads or rename destinations, and record upload/rename actions in the audit log.
+
 ## 1.2.1
 
 - Fixed the dashboard reporting an outdated application version: the release package version is now set to `1.2.1`, which is embedded into the binary at compile time and returned by the dashboard API.
