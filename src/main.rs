@@ -5599,7 +5599,7 @@ async fn download_file(
         let safe_name: String = filename.chars()
             .map(|ch| if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-' | ' ') { ch } else { '_' })
             .collect();
-        let disposition = format!("attachment; filename=\\"{}\\"", safe_name.replace('"', "_"));
+        let disposition = format!("attachment; filename=\"{}\"", safe_name.replace('"', "_"));
         Response::builder()
             .status(StatusCode::OK)
             .header(header::CONTENT_TYPE, "application/octet-stream")
