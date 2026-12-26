@@ -47,3 +47,16 @@
 .monaco-host.hidden{display:none}
 .editor-pane textarea#file-editor{width:100%;min-height:400px;flex:1;resize:vertical;border:0;outline:0;background:var(--bg);color:var(--text);padding:15px;font:10px/1.7 var(--mono)}
 @media(max-width:560px){.editor-head{align-items:flex-start;flex-direction:column}.editor-actions{width:100%;flex-wrap:wrap}.editor-language{flex:1;max-width:none}.monaco-host{height:58vh;min-height:320px}.editor-pane textarea#file-editor{min-height:320px}}
+
+
+/* BlockHarbor 1.2.2 file manager actions */
+.file-toolbar-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.file-entry{display:flex;align-items:center;gap:5px;padding-right:5px;border-radius:8px}
+.file-entry:hover{background:var(--panel-raised)}
+.file-entry .file-row{flex:1;min-width:0}
+.file-entry-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-actions{display:flex;align-items:center;gap:3px;flex-shrink:0}
+.file-action{padding:5px 7px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--muted);font-size:8px;cursor:pointer}
+.file-action:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.file-row.file-parent{width:100%}
+@media(max-width:560px){.file-toolbar{align-items:flex-start;flex-direction:column;gap:9px}.file-toolbar-actions{width:100%}.file-toolbar-actions button{flex:1}.file-entry{gap:3px}.file-action{padding:6px}}
